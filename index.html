@@ -1,0 +1,75 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>MP High Court Case Status</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    body { font-family: system-ui, Arial; max-width: 720px; margin: 16px auto; padding: 10px; }
+    header { font-size: 20px; margin-bottom: 12px; color: #123; font-weight: 700; }
+    .card { border-radius: 8px; padding: 12px; margin: 8px 0; box-shadow: 0 1px 4px rgba(0,0,0,0.06); background: #fff; }
+    .highlight { background: #fff6c2; }
+    .row { margin:4px 0; }
+    button { padding:8px 12px; border-radius:6px; border: none; background:#0b79d0; color:#fff; cursor:pointer;}
+  </style>
+</head>
+<body>
+  <header>MP High Court Case Status Summary</header>
+  <div>
+    <button id="refreshBtn">🔄 Refresh</button>
+  </div>
+  <div id="list" style="margin-top:12px"></div>
+
+<script>
+const listEl = document.getElementById('list');
+const refreshBtn = document.getElementById('refreshBtn');
+
+async function loadBatch() {
+  listEl.innerHTML = '<div>Loading…</div>';
+  try {
+    const res = await fetch('/api/batch');
+    if (!res.ok) throw new Error('Network response was not ok');
+    const arr = await res.json();
+    render(arr);
+  } catch (err) {
+    listEl.innerHTML = '<div style="color:red">Error: ' + err.message + '</div>';
+  }
+}
+
+function render(items) {
+  listEl.innerHTML = '';
+  const today = new Date();
+  const dateRegex = /(\d{2}[-/]\d{2}[-/]\d{4})/;
+  items.forEach((it, i) => {
+    const div = document.createElement('div');
+    div.className = 'card';
+    if (it.error) {
+      div.innerHTML = `<div><strong>Case:</strong> ${it.txtno}/${it.txtyear}</div>
+                       <div style="color:crimson">Error: ${it.error}</div>`;
+    } else {
+      const last = it.last_listed || '-';
+      // detect dd-mm-yyyy
+      const m = last.match(dateRegex);
+      let highlight = false;
+      if (m) {
+        const [d, mth, y] = m[1].split(/[-/]/);
+        const parsed = new Date(`${y}-${mth}-${d}`);
+        if (parsed > today) highlight = true;
+      }
+      if (highlight) div.classList.add('highlight');
+
+      div.innerHTML = `<div class="row"><strong>Case:</strong> ${it.txtno}/${it.txtyear}</div>
+                       <div class="row"><strong>Tentative:</strong> ${it.tentative || '-'}</div>
+                       <div class="row"><strong>Last Listed On:</strong> ${last}</div>`;
+    }
+    listEl.appendChild(div);
+  });
+}
+
+refreshBtn.addEventListener('click', loadBatch);
+
+// initial
+loadBatch();
+</script>
+</body>
+</html>
